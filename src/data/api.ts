@@ -10,3 +10,7 @@ export async function fetchServices(
   if (options.fail) throw new Error('Could not load services');
   return services;
 }
+
+export function getService(id: string): ServiceLog | undefined {
+  return services.find((service) => service.id === id);
+}

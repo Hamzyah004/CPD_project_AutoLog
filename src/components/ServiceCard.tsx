@@ -10,17 +10,18 @@ import {
 import { FontSize, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { ServiceLog } from '@/types';
+import { formatDate } from '@/utils/format';
 
 type ServiceCardProps = {
   service: ServiceLog;
-  onSelect?: (service: ServiceLog) => void;
+  onPress?: () => void;
   onLongPress?: () => void;
   style?: StyleProp<ViewStyle>;
 };
 
 export default function ServiceCard({
   service,
-  onSelect,
+  onPress,
   onLongPress,
   style,
 }: ServiceCardProps) {
@@ -28,14 +29,11 @@ export default function ServiceCard({
 
   return (
     <Pressable
-      onPress={() => {
-        console.log('Open', service.id);
-        onSelect?.(service);
-      }}
+      onPress={onPress}
       onLongPress={onLongPress}
       accessibilityRole="button"
       accessibilityLabel={`${service.title}, ${service.shop}, ${service.mileageKm} km, ${service.costBam} KM, ${service.category}`}
-      accessibilityHint="Long press to delete"
+      accessibilityHint="Opens the service details. Long press to delete."
       android_ripple={{ color: theme.border }}
       style={({ pressed }) => [
         styles.card,
@@ -63,7 +61,7 @@ export default function ServiceCard({
       <View style={styles.content}>
         <Text style={[styles.title, { color: theme.text }]}>{service.title}</Text>
         <Text style={[styles.details, { color: theme.muted }]}>
-          {service.date} · {service.shop}
+          {formatDate(service.date)} · {service.shop}
         </Text>
         <Text style={[styles.meta, { color: theme.primary }]}>
           {service.mileageKm.toLocaleString()} km · {service.costBam} KM

@@ -15,7 +15,7 @@ npx expo start
 - [x] Service card and service details components
 - [x] Consistent theme and responsive styling (StyleSheet theme, responsive screen sizes, safe areas)
 - [x] FlatList with empty and loading states (pull-to-refresh, category filter & sort chips, long-press delete)
-- [ ] Service details screen (dynamic route navigation)
+- [x] Service details screen (Expo Router dynamic route `/service/[id]`, About screen, and `+not-found` handling)
 - [ ] Bottom tabs (Services Log, Car Info, Expense Summary) and modal screen
 - [ ] Add and edit service forms with validation
 - [ ] Global state for selected car and service records

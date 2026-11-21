@@ -1,3 +1,5 @@
+import { Link, Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -16,20 +18,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import EmptyState from '@/components/EmptyState';
 import FilterChip from '@/components/FilterChip';
 import ServiceCard from '@/components/ServiceCard';
-import ServiceDetails from '@/components/ServiceDetails';
 import { FontSize, Radius, Spacing } from '@/constants/theme';
 import { fetchServices } from '@/data/api';
 import { cars } from '@/data/services';
 import { useTheme } from '@/hooks/use-theme';
 import type { Car, ServiceCategory, ServiceLog } from '@/types';
 
-type ScreenName =
-  | 'auth'
-  | 'select-car'
-  | 'add-car'
-  | 'home'
-  | 'add-service'
-  | 'settings';
+type ScreenName = 'auth' | 'select-car' | 'add-car' | 'home' | 'add-service';
 
 type BottomTab = 'services' | 'car-info' | 'summary';
 type CategoryFilter = 'all' | ServiceCategory;
@@ -44,16 +39,23 @@ const CATEGORIES: CategoryFilter[] = [
 ];
 
 export default function HomeScreen() {
+  const router = useRouter();
+  const { target } = useLocalSearchParams<{ target?: string }>();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
 
   const [screen, setScreen] = useState<ScreenName>('auth');
-  const [previousScreen, setPreviousScreen] = useState<ScreenName>('select-car');
   const [isRegistering, setIsRegistering] = useState(false);
   const [selectedCar, setSelectedCar] = useState<Car>(cars[0]);
   const [activeTab, setActiveTab] = useState<BottomTab>('services');
-  const [selectedService, setSelectedService] = useState<ServiceLog | null>(null);
+
+  useEffect(() => {
+    if (target === 'select-car' || target === 'auth') {
+      setScreen(target);
+      router.setParams({ target: undefined });
+    }
+  }, [target, router]);
 
   // Week 6 (Task 4, 5, 6, 8): Async list state, loading/error status, pull-to-refresh, filter & sort
   const [serviceList, setServiceList] = useState<ServiceLog[]>([]);
@@ -134,11 +136,40 @@ export default function HomeScreen() {
     return a.date.localeCompare(b.date);
   });
 
+  function renderHeaderBack(onPress: () => void, label: string) {
+    return (
+      <Pressable
+        onPress={onPress}
+        hitSlop={12}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        style={({ pressed }) => [
+          styles.headerBackArrowBtn,
+          pressed && styles.pressed,
+        ]}
+      >
+        <SymbolView
+          name="chevron.left"
+          size={20}
+          weight="semibold"
+          tintColor={theme.text}
+          fallback={
+            <Text style={[styles.headerBackArrowText, { color: theme.text }]}>
+              ‹
+            </Text>
+          }
+        />
+      </Pressable>
+    );
+  }
+
   // 1. LOGIN / REGISTER SCREEN
   if (screen === 'auth') {
     return (
-      <ScrollView
-        style={{ backgroundColor: theme.background }}
+      <>
+        <Stack.Screen options={{ title: 'AutoLog', headerLeft: () => null }} />
+        <ScrollView
+          style={{ backgroundColor: theme.background }}
         contentContainerStyle={[
           styles.authContainer,
           { paddingBottom: Spacing.xl + insets.bottom },
@@ -244,46 +275,55 @@ export default function HomeScreen() {
               </Text>
             </Pressable>
           </View>
+
+          <View style={styles.aboutLinkWrap}>
+            <Link
+              href="/about"
+              style={[styles.aboutLink, { color: theme.primary }]}
+            >
+              About
+            </Link>
+          </View>
         </View>
       </ScrollView>
+      </>
     );
   }
 
   // 2. CHOOSE CAR SCREEN (OR ADD NEW CAR)
   if (screen === 'select-car') {
     return (
-      <ScrollView
-        style={{ backgroundColor: theme.background }}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: Spacing.md + insets.bottom },
-        ]}
-      >
-        <View style={styles.rowBetween}>
-          <View style={styles.headerTextCol}>
-            <Text style={[styles.pageTitle, { color: theme.text }]}>
-              Select Your Car
-            </Text>
-            <Text style={[styles.subtitleText, { color: theme.muted }]}>
-              Choose a previously added vehicle or add a new one
-            </Text>
+      <>
+        <Stack.Screen options={{ title: 'AutoLog', headerLeft: () => null }} />
+        <ScrollView
+          style={{ backgroundColor: theme.background }}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: Spacing.md + insets.bottom },
+          ]}
+        >
+          <View style={styles.rowBetween}>
+            <View style={styles.headerTextCol}>
+              <Text style={[styles.pageTitle, { color: theme.text }]}>
+                Select Your Car
+              </Text>
+              <Text style={[styles.subtitleText, { color: theme.muted }]}>
+                Choose a previously added vehicle or add a new one
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => router.push('/settings')}
+              style={({ pressed }) => [
+                styles.smallButton,
+                { backgroundColor: theme.secondaryBg, borderColor: theme.border },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={[styles.smallButtonText, { color: theme.text }]}>
+                Settings
+              </Text>
+            </Pressable>
           </View>
-          <Pressable
-            onPress={() => {
-              setPreviousScreen('select-car');
-              setScreen('settings');
-            }}
-            style={({ pressed }) => [
-              styles.smallButton,
-              { backgroundColor: theme.secondaryBg, borderColor: theme.border },
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={[styles.smallButtonText, { color: theme.text }]}>
-              Settings
-            </Text>
-          </Pressable>
-        </View>
 
         <View style={styles.grid}>
           {cars.map((car) => (
@@ -291,7 +331,6 @@ export default function HomeScreen() {
               key={car.id}
               onPress={() => {
                 setSelectedCar(car);
-                setSelectedService(null);
                 setFilter('all');
                 setActiveTab('services');
                 setScreen('home');
@@ -348,36 +387,32 @@ export default function HomeScreen() {
           </Text>
         </Pressable>
       </ScrollView>
+      </>
     );
   }
 
   // 3. ADD NEW CAR SCREEN (STATIC PREVIEW)
   if (screen === 'add-car') {
     return (
-      <ScrollView
-        style={{ backgroundColor: theme.background }}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: Spacing.md + insets.bottom },
-        ]}
-      >
-        <View style={styles.maxWidthBox}>
-          <Pressable
-            onPress={() => setScreen('select-car')}
-            style={({ pressed }) => [
-              styles.smallButton,
-              { backgroundColor: theme.secondaryBg, borderColor: theme.border },
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={[styles.smallButtonText, { color: theme.text }]}>
-              ← Back to My Cars
+      <>
+        <Stack.Screen
+          options={{
+            title: 'Add a New Car',
+            headerLeft: () =>
+              renderHeaderBack(() => setScreen('select-car'), 'Back to My Cars'),
+          }}
+        />
+        <ScrollView
+          style={{ backgroundColor: theme.background }}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: Spacing.md + insets.bottom },
+          ]}
+        >
+          <View style={styles.maxWidthBox}>
+            <Text style={[styles.pageTitle, { color: theme.text }]}>
+              Add a New Car
             </Text>
-          </Pressable>
-
-          <Text style={[styles.pageTitle, { color: theme.text }]}>
-            Add a New Car
-          </Text>
 
           <View
             style={[
@@ -466,36 +501,32 @@ export default function HomeScreen() {
           </View>
         </View>
       </ScrollView>
+      </>
     );
   }
 
   // 4. ADD SERVICE SCREEN (STATIC PREVIEW WITH MEDIA / RECEIPT CAMERA OPTION)
   if (screen === 'add-service') {
     return (
-      <ScrollView
-        style={{ backgroundColor: theme.background }}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: Spacing.md + insets.bottom },
-        ]}
-      >
-        <View style={styles.maxWidthBox}>
-          <Pressable
-            onPress={() => setScreen('home')}
-            style={({ pressed }) => [
-              styles.smallButton,
-              { backgroundColor: theme.secondaryBg, borderColor: theme.border },
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={[styles.smallButtonText, { color: theme.text }]}>
-              ← Back to Services Log
+      <>
+        <Stack.Screen
+          options={{
+            title: 'Add Service Record',
+            headerLeft: () =>
+              renderHeaderBack(() => setScreen('home'), 'Back to Services Log'),
+          }}
+        />
+        <ScrollView
+          style={{ backgroundColor: theme.background }}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: Spacing.md + insets.bottom },
+          ]}
+        >
+          <View style={styles.maxWidthBox}>
+            <Text style={[styles.pageTitle, { color: theme.text }]}>
+              Add Service Record
             </Text>
-          </Pressable>
-
-          <Text style={[styles.pageTitle, { color: theme.text }]}>
-            Add Service Record
-          </Text>
           <Text style={[styles.subtitleText, { color: theme.muted }]}>
             Vehicle: {selectedCar.year} {selectedCar.make} {selectedCar.model}
           </Text>
@@ -623,168 +654,59 @@ export default function HomeScreen() {
           </View>
         </View>
       </ScrollView>
+      </>
     );
   }
 
-  // 5. SETTINGS SCREEN
-  if (screen === 'settings') {
-    return (
-      <ScrollView
-        style={{ backgroundColor: theme.background }}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: Spacing.md + insets.bottom },
-        ]}
-      >
-        <View style={styles.maxWidthBox}>
-          <Pressable
-            onPress={() => setScreen(previousScreen)}
-            style={({ pressed }) => [
-              styles.smallButton,
-              { backgroundColor: theme.secondaryBg, borderColor: theme.border },
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={[styles.smallButtonText, { color: theme.text }]}>
-              {previousScreen === 'select-car' ? '← Back to My Cars' : '← Back'}
-            </Text>
-          </Pressable>
-
-          <Text style={[styles.pageTitle, { color: theme.text }]}>
-            App Settings
-          </Text>
-
-          <View
-            style={[
-              styles.cardBox,
-              { backgroundColor: theme.card, borderColor: theme.border },
-            ]}
-          >
-            <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
-              <Text style={[styles.detailLabel, { color: theme.muted }]}>
-                Currency
-              </Text>
-              <Text style={[styles.detailValue, { color: theme.text }]}>
-                BAM (KM)
-              </Text>
-            </View>
-            <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
-              <Text style={[styles.detailLabel, { color: theme.muted }]}>
-                Distance Unit
-              </Text>
-              <Text style={[styles.detailValue, { color: theme.text }]}>
-                Kilometers (km)
-              </Text>
-            </View>
-            <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
-              <Text style={[styles.detailLabel, { color: theme.muted }]}>
-                Sort Order
-              </Text>
-              <Text style={[styles.detailValue, { color: theme.text }]}>
-                Oldest to Newest
-              </Text>
-            </View>
-            <View style={styles.detailRowLast}>
-              <Text style={[styles.detailLabel, { color: theme.muted }]}>
-                Service Reminders
-              </Text>
-              <Text style={[styles.detailValue, { color: theme.primary }]}>
-                Enabled
-              </Text>
-            </View>
-          </View>
-
-          <Pressable
-            onPress={() => setScreen('select-car')}
-            style={({ pressed }) => [
-              styles.secondaryButton,
-              { backgroundColor: theme.secondaryBg, borderColor: theme.border },
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={[styles.secondaryButtonText, { color: theme.text }]}>
-              Switch Selected Car
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => setScreen('auth')}
-            style={({ pressed }) => [
-              styles.logoutButton,
-              { backgroundColor: theme.dangerBg, borderColor: theme.border },
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={[styles.logoutButtonText, { color: theme.dangerText }]}>
-              Log Out
-            </Text>
-          </Pressable>
-        </View>
-      </ScrollView>
-    );
-  }
-
-  // 6. MAIN HOME SCREEN WITH SELECTED CAR + 3 BOTTOM NAVIGATION TABS
+  // 5. MAIN HOME SCREEN WITH SELECTED CAR + 3 BOTTOM NAVIGATION TABS
   return (
-    <View style={[styles.homeWrapper, { backgroundColor: theme.background }]}>
-      {/* Top Selected Car Banner */}
-      <View
-        style={[
-          styles.selectedCarBanner,
-          { backgroundColor: theme.banner, borderBottomColor: theme.border },
-        ]}
-      >
-        <View style={styles.bannerTextContainer}>
-          <Text style={[styles.bannerLabel, { color: theme.bannerMuted }]}>
-            Selected Vehicle
-          </Text>
-          <Text
-            style={[styles.bannerCarName, { color: theme.onBanner }]}
-            numberOfLines={1}
-          >
-            {selectedCar.year} {selectedCar.make} {selectedCar.model}
-          </Text>
-        </View>
-        <View style={styles.bannerActions}>
-          <Pressable
-            onPress={() => setScreen('select-car')}
-            style={({ pressed }) => [
-              styles.bannerBtn,
-              { backgroundColor: theme.bannerButton },
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={[styles.bannerBtnText, { color: theme.onBanner }]}>
-              Cars
+    <>
+      <Stack.Screen
+        options={{
+          title: 'AutoLog',
+          headerLeft: () =>
+            renderHeaderBack(() => setScreen('select-car'), 'Back to My Cars'),
+        }}
+      />
+      <View style={[styles.homeWrapper, { backgroundColor: theme.background }]}>
+        {/* Top Selected Car Banner */}
+        <View
+          style={[
+            styles.selectedCarBanner,
+            { backgroundColor: theme.banner, borderBottomColor: theme.border },
+          ]}
+        >
+          <View style={styles.bannerTextContainer}>
+            <Text style={[styles.bannerLabel, { color: theme.bannerMuted }]}>
+              Selected Vehicle
             </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              setPreviousScreen('home');
-              setScreen('settings');
-            }}
-            style={({ pressed }) => [
-              styles.bannerBtn,
-              { backgroundColor: theme.bannerButton },
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={[styles.bannerBtnText, { color: theme.onBanner }]}>
-              Settings
+            <Text
+              style={[styles.bannerCarName, { color: theme.onBanner }]}
+              numberOfLines={1}
+            >
+              {selectedCar.year} {selectedCar.make} {selectedCar.model}
             </Text>
-          </Pressable>
+          </View>
+          <View style={styles.bannerActions}>
+            <Pressable
+              onPress={() => router.push('/settings')}
+              style={({ pressed }) => [
+                styles.bannerBtn,
+                { backgroundColor: theme.bannerButton },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={[styles.bannerBtnText, { color: theme.onBanner }]}>
+                Settings
+              </Text>
+            </Pressable>
+          </View>
         </View>
-      </View>
 
       {/* Main Content Area based on active Bottom Tab */}
       <View style={styles.mainArea}>
         {activeTab === 'services' &&
-          (selectedService ? (
-            <ServiceDetails
-              service={selectedService}
-              onBack={() => setSelectedService(null)}
-            />
-          ) : status === 'loading' ? (
+          (status === 'loading' ? (
             <View style={styles.centerState}>
               <ActivityIndicator size="large" color={theme.primary} />
             </View>
@@ -984,7 +906,7 @@ export default function HomeScreen() {
               renderItem={({ item }) => (
                 <ServiceCard
                   service={item}
-                  onSelect={(service) => setSelectedService(service)}
+                  onPress={() => router.push(`/service/${item.id}`)}
                   onLongPress={() => confirmDelete(item)}
                   style={{ width: cardWidth }}
                 />
@@ -1194,10 +1116,7 @@ export default function HomeScreen() {
         ]}
       >
         <Pressable
-          onPress={() => {
-            setSelectedService(null);
-            setActiveTab('services');
-          }}
+          onPress={() => setActiveTab('services')}
           style={[
             styles.navButton,
             {
@@ -1266,10 +1185,21 @@ export default function HomeScreen() {
         </Pressable>
       </View>
     </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
+  headerBackArrowBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerBackArrowText: {
+    fontSize: 28,
+    lineHeight: 30,
+  },
   homeWrapper: {
     flex: 1,
   },
@@ -1314,6 +1244,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: Spacing.xs,
+  },
+  aboutLinkWrap: {
+    alignItems: 'center',
+    marginTop: Spacing.xs,
+  },
+  aboutLink: {
+    fontSize: FontSize.body,
+    fontWeight: '600',
+    paddingVertical: Spacing.xs,
+    paddingHorizontal: Spacing.md,
   },
   logoImage: {
     width: 170,
