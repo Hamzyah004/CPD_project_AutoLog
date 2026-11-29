@@ -4,7 +4,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FontSize, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-export default function SettingsScreen() {
+type SettingsContentProps = {
+  showSwitchCar?: boolean;
+};
+
+export default function SettingsContent({
+  showSwitchCar = true,
+}: SettingsContentProps) {
   const router = useRouter();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -58,25 +64,23 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        <Pressable
-          onPress={() =>
-            router.navigate({ pathname: '/', params: { target: 'select-car' } })
-          }
-          style={({ pressed }) => [
-            styles.secondaryButton,
-            { backgroundColor: theme.secondaryBg, borderColor: theme.border },
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={[styles.secondaryButtonText, { color: theme.text }]}>
-            Switch Selected Car
-          </Text>
-        </Pressable>
+        {showSwitchCar ? (
+          <Pressable
+            onPress={() => router.replace('/select-car')}
+            style={({ pressed }) => [
+              styles.secondaryButton,
+              { backgroundColor: theme.secondaryBg, borderColor: theme.border },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.secondaryButtonText, { color: theme.text }]}>
+              Switch Selected Car
+            </Text>
+          </Pressable>
+        ) : null}
 
         <Pressable
-          onPress={() =>
-            router.navigate({ pathname: '/', params: { target: 'auth' } })
-          }
+          onPress={() => router.replace('/login')}
           style={({ pressed }) => [
             styles.logoutButton,
             { backgroundColor: theme.dangerBg, borderColor: theme.border },

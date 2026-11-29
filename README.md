@@ -16,7 +16,7 @@ npx expo start
 - [x] Consistent theme and responsive styling (StyleSheet theme, responsive screen sizes, safe areas)
 - [x] FlatList with empty and loading states (pull-to-refresh, category filter & sort chips, long-press delete)
 - [x] Service details screen (Expo Router dynamic route `/service/[id]`, About screen, and `+not-found` handling)
-- [ ] Bottom tabs (Services Log, Car Info, Expense Summary) and modal screen
+- [x] Bottom tabs (`NativeTabs`: Services Log, Car Info, Summary with nested Stacks) and `New service` modal screen
 - [ ] Add and edit service forms with validation
 - [ ] Global state for selected car and service records
 - [ ] Local persistence on device
