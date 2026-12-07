@@ -1,4 +1,10 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import {
+  Stack,
+  useFocusEffect,
+  useLocalSearchParams,
+  useRouter,
+} from 'expo-router';
+import { useCallback, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -20,7 +26,13 @@ export default function ServiceDetailsScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
 
-  const service = id ? getService(id) : undefined;
+  const [service, setService] = useState(() => (id ? getService(id) : undefined));
+
+  useFocusEffect(
+    useCallback(() => {
+      setService(id ? getService(id) : undefined);
+    }, [id])
+  );
 
   function handleBack() {
     if (router.canGoBack()) {
@@ -66,7 +78,27 @@ export default function ServiceDetailsScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: service.title }} />
+      <Stack.Screen
+        options={{
+          title: service.title,
+          headerRight: () => (
+            <Pressable
+              onPress={() => router.push(`/edit-service/${service.id}`)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Edit service"
+              style={({ pressed }) => [
+                styles.editButton,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={[styles.editButtonText, { color: theme.primary }]}>
+                Edit
+              </Text>
+            </Pressable>
+          ),
+        }}
+      />
       <ScrollView
         style={{ backgroundColor: theme.background }}
         contentContainerStyle={[
@@ -330,6 +362,14 @@ const styles = StyleSheet.create({
   backButtonText: {
     fontSize: FontSize.body,
     fontWeight: 'bold',
+  },
+  editButton: {
+    paddingHorizontal: Spacing.xs,
+    paddingVertical: Spacing.xs,
+  },
+  editButtonText: {
+    fontSize: FontSize.body,
+    fontWeight: '600',
   },
   pressed: {
     opacity: 0.6,

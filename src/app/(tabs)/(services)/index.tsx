@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -15,13 +15,13 @@ import EmptyState from '@/components/EmptyState';
 import FilterChip from '@/components/FilterChip';
 import ServiceCard from '@/components/ServiceCard';
 import { FontSize, Radius, Spacing } from '@/constants/theme';
-import { fetchServices } from '@/data/api';
+import { deleteService, fetchServices } from '@/data/api';
 import { getSelectedCar } from '@/data/selected-car';
 import { useTheme } from '@/hooks/use-theme';
 import type { Car, ServiceCategory, ServiceLog } from '@/types';
 
 type CategoryFilter = 'all' | ServiceCategory;
-type SortOption = 'oldest' | 'newest' | 'cost';
+type SortOption = 'newest' | 'oldest' | 'cost';
 
 const CATEGORIES: CategoryFilter[] = [
   'all',
@@ -43,7 +43,7 @@ export default function ServicesListScreen() {
   const [attempt, setAttempt] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState<CategoryFilter>('all');
-  const [sortBy, setSortBy] = useState<SortOption>('oldest');
+  const [sortBy, setSortBy] = useState<SortOption>('newest');
 
   useFocusEffect(
     useCallback(() => {
@@ -55,31 +55,29 @@ export default function ServicesListScreen() {
         }
         return current;
       });
-    }, [])
-  );
 
-  useEffect(() => {
-    let ignore = false;
+      let ignore = false;
 
-    async function load() {
-      try {
-        const data = await fetchServices();
-        if (!ignore) {
-          setServiceList(data);
-          setStatus('ready');
-        }
-      } catch {
-        if (!ignore) {
-          setStatus('error');
+      async function load() {
+        try {
+          const data = await fetchServices();
+          if (!ignore) {
+            setServiceList(data);
+            setStatus('ready');
+          }
+        } catch {
+          if (!ignore) {
+            setStatus('error');
+          }
         }
       }
-    }
 
-    load();
-    return () => {
-      ignore = true;
-    };
-  }, [attempt]);
+      load();
+      return () => {
+        ignore = true;
+      };
+    }, [attempt])
+  );
 
   async function refresh() {
     setRefreshing(true);
@@ -99,8 +97,10 @@ export default function ServicesListScreen() {
       {
         text: 'Delete',
         style: 'destructive',
-        onPress: () =>
-          setServiceList((list) => list.filter((s) => s.id !== service.id)),
+        onPress: () => {
+          deleteService(service.id);
+          setServiceList((list) => list.filter((s) => s.id !== service.id));
+        },
       },
     ]);
   }
@@ -254,14 +254,14 @@ export default function ServicesListScreen() {
           {/* Sort Chips */}
           <View style={styles.chipRow}>
             <FilterChip
-              label="Oldest"
-              selected={sortBy === 'oldest'}
-              onPress={() => setSortBy('oldest')}
-            />
-            <FilterChip
               label="Newest"
               selected={sortBy === 'newest'}
               onPress={() => setSortBy('newest')}
+            />
+            <FilterChip
+              label="Oldest"
+              selected={sortBy === 'oldest'}
+              onPress={() => setSortBy('oldest')}
             />
             <FilterChip
               label="Highest cost"

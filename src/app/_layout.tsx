@@ -15,6 +15,7 @@
  * ├── login                         Sign In / Register (/login)
  * ├── select-car                    Select Your Car (/select-car)
  * ├── new-service                   New service (modal)
+ * ├── edit-service/[id]             Edit service (modal)
  * ├── new-car                       Add a New Car (modal)
  * ├── app-settings                  App Settings from Select Car (/app-settings)
  * ├── about                         About AutoLog (/about)
@@ -73,6 +74,10 @@ export default function RootLayout() {
         <Stack.Screen
           name="new-service"
           options={{ presentation: 'modal', title: 'New service' }}
+        />
+        <Stack.Screen
+          name="edit-service/[id]"
+          options={{ presentation: 'modal', title: 'Edit service' }}
         />
         <Stack.Screen
           name="new-car"
