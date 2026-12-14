@@ -1,33 +1,33 @@
-import { Link, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Link } from 'expo-router';
+import {
+  ActivityIndicator,
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FontSize, Radius, Spacing } from '@/constants/theme';
-import { getSelectedCar } from '@/data/selected-car';
-import { services } from '@/data/services';
 import { useTheme } from '@/hooks/use-theme';
-import type { Car } from '@/types';
+import { useSelectedCar, useServicesStore } from '@/store/services-store';
 import { formatDate } from '@/utils/format';
 
 export default function CarInfoScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const [selectedCar, setSelectedCar] = useState<Car>(() => getSelectedCar());
 
-  useFocusEffect(
-    useCallback(() => {
-      setSelectedCar(getSelectedCar());
-    }, [])
-  );
+  const selectedCar = useSelectedCar();
+  const services = useServicesStore((state) => state.services);
+  const status = useServicesStore((state) => state.status);
 
   const carServices = services.filter((item) => item.carId === selectedCar.id);
-  const latestService = carServices.reduce<
-    (typeof carServices)[number] | undefined
-  >(
-    (latest, item) =>
-      !latest || item.date.localeCompare(latest.date) > 0 ? item : latest,
-    undefined
-  );
+  const latestService =
+    carServices.length > 0
+      ? carServices.reduce((latest, item) =>
+          item.date.localeCompare(latest.date) > 0 ? item : latest
+        )
+      : undefined;
 
   return (
     <ScrollView
@@ -113,7 +113,17 @@ export default function CarInfoScreen() {
           </View>
         </View>
 
-        {latestService ? (
+        {status === 'idle' || status === 'loading' ? (
+          <View
+            style={[
+              styles.card,
+              styles.loadingCard,
+              { backgroundColor: theme.card, borderColor: theme.border },
+            ]}
+          >
+            <ActivityIndicator color={theme.primary} />
+          </View>
+        ) : latestService ? (
           <View
             style={[
               styles.card,
@@ -137,7 +147,21 @@ export default function CarInfoScreen() {
               Open service details →
             </Link>
           </View>
-        ) : null}
+        ) : (
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: theme.card, borderColor: theme.border },
+            ]}
+          >
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>
+              Latest Service
+            </Text>
+            <Text style={[styles.serviceMeta, { color: theme.muted }]}>
+              No services logged for this vehicle yet.
+            </Text>
+          </View>
+        )}
       </View>
     </ScrollView>
   );
@@ -183,6 +207,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: Spacing.md,
     gap: Spacing.sm,
+  },
+  loadingCard: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.lg,
   },
   sectionTitle: {
     fontSize: FontSize.title,

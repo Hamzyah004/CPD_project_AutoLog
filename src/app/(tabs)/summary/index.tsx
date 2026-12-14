@@ -1,12 +1,18 @@
-import { Link, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Link } from 'expo-router';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import EmptyState from '@/components/EmptyState';
 import { FontSize, Radius, Spacing } from '@/constants/theme';
-import { getSelectedCar } from '@/data/selected-car';
-import { services } from '@/data/services';
 import { useTheme } from '@/hooks/use-theme';
-import type { Car, ServiceCategory } from '@/types';
+import { useSelectedCar, useServicesStore } from '@/store/services-store';
+import type { ServiceCategory } from '@/types';
 import { formatDate } from '@/utils/format';
 
 const CATEGORIES: ServiceCategory[] = [
@@ -19,25 +25,74 @@ const CATEGORIES: ServiceCategory[] = [
 export default function SummaryScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const [selectedCar, setSelectedCar] = useState<Car>(() => getSelectedCar());
 
-  useFocusEffect(
-    useCallback(() => {
-      setSelectedCar(getSelectedCar());
-    }, [])
-  );
+  // Task 6: Read shared state from Zustand store and derive totals during render
+  const selectedCar = useSelectedCar();
+  const services = useServicesStore((state) => state.services);
+  const status = useServicesStore((state) => state.status);
+  const load = useServicesStore((state) => state.load);
+
+  if (status === 'idle' || status === 'loading') {
+    return (
+      <View
+        style={[styles.centerState, { backgroundColor: theme.background }]}
+      >
+        <ActivityIndicator size="large" color={theme.primary} />
+      </View>
+    );
+  }
+
+  if (status === 'error') {
+    return (
+      <View
+        style={[styles.centerState, { backgroundColor: theme.background }]}
+      >
+        <EmptyState
+          title="Could not load summary"
+          message="Please check your connection and try again."
+        />
+        <Pressable
+          onPress={() => load()}
+          style={({ pressed }) => [
+            styles.retryButton,
+            { backgroundColor: theme.primary },
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.retryButtonText, { color: theme.onPrimary }]}>
+            Try again
+          </Text>
+        </Pressable>
+      </View>
+    );
+  }
 
   const carServices = services.filter((item) => item.carId === selectedCar.id);
-  const totalExpenses = carServices.reduce((sum, item) => sum + item.costBam, 0);
-  const averageCost =
-    carServices.length > 0 ? Math.round(totalExpenses / carServices.length) : 0;
 
-  const highestCostService = carServices.reduce<
-    (typeof carServices)[number] | undefined
-  >(
-    (highest, item) =>
-      !highest || item.costBam > highest.costBam ? item : highest,
-    undefined
+  // Guard before reduce so empty list shows EmptyState instead of crashing
+  if (carServices.length === 0) {
+    return (
+      <View
+        style={[
+          styles.centerState,
+          {
+            backgroundColor: theme.background,
+            paddingBottom: Spacing.lg + insets.bottom,
+          },
+        ]}
+      >
+        <EmptyState
+          title="No services yet"
+          message={`Add a service for your ${selectedCar.year} ${selectedCar.make} ${selectedCar.model} to see its expense summary.`}
+        />
+      </View>
+    );
+  }
+
+  const totalExpenses = carServices.reduce((sum, item) => sum + item.costBam, 0);
+  const averageCost = Math.round(totalExpenses / carServices.length);
+  const highestCostService = carServices.reduce((highest, item) =>
+    item.costBam > highest.costBam ? item : highest
   );
 
   return (
@@ -100,7 +155,7 @@ export default function SummaryScreen() {
             ]}
           >
             <Text style={[styles.statValue, { color: theme.primary }]}>
-              {highestCostService?.costBam ?? 0} KM
+              {highestCostService.costBam} KM
             </Text>
             <Text style={[styles.statLabel, { color: theme.muted }]}>
               highest
@@ -141,37 +196,54 @@ export default function SummaryScreen() {
           })}
         </View>
 
-        {highestCostService ? (
-          <View
-            style={[
-              styles.card,
-              { backgroundColor: theme.card, borderColor: theme.border },
-            ]}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: theme.card, borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>
+            Highest Cost Service
+          </Text>
+          <Text style={[styles.featuredTitle, { color: theme.text }]}>
+            {highestCostService.title}
+          </Text>
+          <Text style={[styles.featuredMeta, { color: theme.muted }]}>
+            {formatDate(highestCostService.date)} · {highestCostService.shop} ·{' '}
+            {highestCostService.costBam} KM
+          </Text>
+          <Link
+            href={`/service/${highestCostService.id}`}
+            style={[styles.link, { color: theme.primary }]}
           >
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>
-              Highest Cost Service
-            </Text>
-            <Text style={[styles.featuredTitle, { color: theme.text }]}>
-              {highestCostService.title}
-            </Text>
-            <Text style={[styles.featuredMeta, { color: theme.muted }]}>
-              {formatDate(highestCostService.date)} · {highestCostService.shop}{' '}
-              · {highestCostService.costBam} KM
-            </Text>
-            <Link
-              href={`/service/${highestCostService.id}`}
-              style={[styles.link, { color: theme.primary }]}
-            >
-              Open service →
-            </Link>
-          </View>
-        ) : null}
+            Open service →
+          </Link>
+        </View>
       </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  centerState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.md,
+    gap: Spacing.md,
+  },
+  retryButton: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radius.sm,
+  },
+  retryButtonText: {
+    fontWeight: 'bold',
+    fontSize: FontSize.small,
+  },
+  pressed: {
+    opacity: 0.6,
+  },
   container: {
     flexGrow: 1,
     padding: Spacing.md,

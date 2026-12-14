@@ -1,5 +1,5 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -15,10 +15,9 @@ import EmptyState from '@/components/EmptyState';
 import FilterChip from '@/components/FilterChip';
 import ServiceCard from '@/components/ServiceCard';
 import { FontSize, Radius, Spacing } from '@/constants/theme';
-import { deleteService, fetchServices } from '@/data/api';
-import { getSelectedCar } from '@/data/selected-car';
 import { useTheme } from '@/hooks/use-theme';
-import type { Car, ServiceCategory, ServiceLog } from '@/types';
+import { useSelectedCar, useServicesStore } from '@/store/services-store';
+import type { ServiceCategory, ServiceLog } from '@/types';
 
 type CategoryFilter = 'all' | ServiceCategory;
 type SortOption = 'newest' | 'oldest' | 'cost';
@@ -37,55 +36,23 @@ export default function ServicesListScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
 
-  const [selectedCar, setSelectedCar] = useState<Car>(() => getSelectedCar());
-  const [serviceList, setServiceList] = useState<ServiceLog[]>([]);
-  const [status, setStatus] = useState<'loading' | 'error' | 'ready'>('loading');
-  const [attempt, setAttempt] = useState(0);
+  // Global state from Zustand store (one selector per value)
+  const serviceList = useServicesStore((state) => state.services);
+  const status = useServicesStore((state) => state.status);
+  const load = useServicesStore((state) => state.load);
+  const refreshStore = useServicesStore((state) => state.refresh);
+  const deleteService = useServicesStore((state) => state.deleteService);
+  const selectedCar = useSelectedCar();
+
+  // Local UI state (only needed by this list screen)
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState<CategoryFilter>('all');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
 
-  useFocusEffect(
-    useCallback(() => {
-      const car = getSelectedCar();
-      setSelectedCar((current) => {
-        if (current.id !== car.id) {
-          setFilter('all');
-          return car;
-        }
-        return current;
-      });
-
-      let ignore = false;
-
-      async function load() {
-        try {
-          const data = await fetchServices();
-          if (!ignore) {
-            setServiceList(data);
-            setStatus('ready');
-          }
-        } catch {
-          if (!ignore) {
-            setStatus('error');
-          }
-        }
-      }
-
-      load();
-      return () => {
-        ignore = true;
-      };
-    }, [attempt])
-  );
-
-  async function refresh() {
+  async function handleRefresh() {
     setRefreshing(true);
     try {
-      const data = await fetchServices();
-      setServiceList(data);
-    } catch {
-      // Keep existing items visible if pull-to-refresh fails
+      await refreshStore();
     } finally {
       setRefreshing(false);
     }
@@ -97,10 +64,7 @@ export default function ServicesListScreen() {
       {
         text: 'Delete',
         style: 'destructive',
-        onPress: () => {
-          deleteService(service.id);
-          setServiceList((list) => list.filter((s) => s.id !== service.id));
-        },
+        onPress: () => deleteService(service.id),
       },
     ]);
   }
@@ -110,7 +74,7 @@ export default function ServicesListScreen() {
   const cardWidth =
     (width - 2 * Spacing.md - (columns - 1) * Spacing.md) / columns;
 
-  // Filter services for the selected car and calculate summary values with reduce
+  // Derived data for the selected car
   const carServices = serviceList.filter((item) => item.carId === selectedCar.id);
   const totalExpenses = carServices.reduce((sum, item) => sum + item.costBam, 0);
   const maxServiceCost = carServices.reduce(
@@ -118,7 +82,7 @@ export default function ServicesListScreen() {
     0
   );
 
-  // Filter by category and sort a copy so state array is never mutated
+  // Filter by category and sort a copy so store array is never mutated
   const filteredServices =
     filter === 'all'
       ? carServices
@@ -130,7 +94,7 @@ export default function ServicesListScreen() {
     return a.date.localeCompare(b.date);
   });
 
-  if (status === 'loading') {
+  if (status === 'idle' || status === 'loading') {
     return (
       <View
         style={[styles.centerState, { backgroundColor: theme.background }]}
@@ -149,10 +113,7 @@ export default function ServicesListScreen() {
           Could not load services
         </Text>
         <Pressable
-          onPress={() => {
-            setStatus('loading');
-            setAttempt((a) => a + 1);
-          }}
+          onPress={() => load()}
           style={({ pressed }) => [
             styles.retryButton,
             { backgroundColor: theme.primary },
@@ -175,7 +136,7 @@ export default function ServicesListScreen() {
       numColumns={columns}
       keyExtractor={(service) => service.id}
       refreshing={refreshing}
-      onRefresh={refresh}
+      onRefresh={handleRefresh}
       columnWrapperStyle={columns > 1 ? { gap: Spacing.md } : undefined}
       ItemSeparatorComponent={() => <View style={{ height: Spacing.md }} />}
       contentContainerStyle={[

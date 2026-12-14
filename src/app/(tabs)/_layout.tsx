@@ -1,13 +1,16 @@
 import { Redirect, usePathname } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
-import { hasCompletedLaunchLogin } from '@/data/selected-car';
 import { useTheme } from '@/hooks/use-theme';
+import { useServicesStore } from '@/store/services-store';
 
 export default function TabsLayout() {
   const theme = useTheme();
   const pathname = usePathname();
+  const launchLoginCompleted = useServicesStore(
+    (state) => state.launchLoginCompleted
+  );
 
-  if (!hasCompletedLaunchLogin() && pathname === '/') {
+  if (!launchLoginCompleted && pathname === '/') {
     return <Redirect href="/login" />;
   }
 

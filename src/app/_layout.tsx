@@ -23,9 +23,11 @@
  */
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 import { useHeaderOptions } from '@/hooks/use-header-options';
 import { useTheme } from '@/hooks/use-theme';
+import { useServicesStore } from '@/store/services-store';
 
 export const unstable_settings = {
   initialRouteName: '(tabs)',
@@ -36,6 +38,12 @@ export default function RootLayout() {
   const isDark = scheme === 'dark';
   const theme = useTheme();
   const headerOptions = useHeaderOptions();
+
+  // Task 2: Load shared services once when the app starts
+  const load = useServicesStore((state) => state.load);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const baseTheme = isDark ? DarkTheme : DefaultTheme;
   const navigationTheme = {

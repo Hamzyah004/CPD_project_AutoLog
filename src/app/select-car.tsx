@@ -11,15 +11,16 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FontSize, Radius, Spacing } from '@/constants/theme';
-import { setSelectedCarId } from '@/data/selected-car';
 import { cars } from '@/data/services';
 import { useTheme } from '@/hooks/use-theme';
+import { useServicesStore } from '@/store/services-store';
 
 export default function SelectCarScreen() {
   const router = useRouter();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const selectCar = useServicesStore((state) => state.selectCar);
 
   const columns = width >= 900 ? 3 : width >= 600 ? 2 : 1;
   const cardWidth =
@@ -76,7 +77,7 @@ export default function SelectCarScreen() {
           <Pressable
             key={car.id}
             onPress={() => {
-              setSelectedCarId(car.id);
+              selectCar(car.id);
               router.push('/');
             }}
             style={({ pressed }) => [

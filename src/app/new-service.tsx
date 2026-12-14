@@ -2,9 +2,8 @@ import { Stack, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import ServiceForm from '@/components/ServiceForm';
 import { FontSize } from '@/constants/theme';
-import { saveService } from '@/data/api';
-import { getSelectedCar } from '@/data/selected-car';
 import { useTheme } from '@/hooks/use-theme';
+import { useSelectedCar, useServicesStore } from '@/store/services-store';
 import {
   emptyServiceForm,
   type ServiceFormValues,
@@ -14,13 +13,14 @@ import {
 export default function NewServiceModal() {
   const router = useRouter();
   const theme = useTheme();
-  const selectedCar = getSelectedCar();
+  const selectedCar = useSelectedCar();
+  const addService = useServicesStore((state) => state.addService);
   const carLabel = `${selectedCar.year} ${selectedCar.make} ${selectedCar.model}`;
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   async function handleSubmit(values: ServiceFormValues) {
-    await saveService(toServiceData(values, selectedCar));
+    await addService(toServiceData(values, selectedCar));
     close();
   }
 

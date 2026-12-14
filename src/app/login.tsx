@@ -13,13 +13,16 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FontSize, Radius, Spacing } from '@/constants/theme';
-import { markLaunchLoginComplete } from '@/data/selected-car';
 import { useTheme } from '@/hooks/use-theme';
+import { useServicesStore } from '@/store/services-store';
 
 export default function LoginScreen() {
   const router = useRouter();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const markLaunchLoginComplete = useServicesStore(
+    (state) => state.markLaunchLoginComplete
+  );
   const [isRegistering, setIsRegistering] = useState(false);
 
   // Choreographed launch animation (~1.85s total, native-driven)

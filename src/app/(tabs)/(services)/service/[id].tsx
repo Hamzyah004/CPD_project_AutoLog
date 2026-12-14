@@ -1,11 +1,6 @@
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  Stack,
-  useFocusEffect,
-  useLocalSearchParams,
-  useRouter,
-} from 'expo-router';
-import { useCallback, useState } from 'react';
-import {
+  ActivityIndicator,
   Image,
   Pressable,
   ScrollView,
@@ -16,8 +11,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import EmptyState from '@/components/EmptyState';
 import { FontSize, Radius, Spacing } from '@/constants/theme';
-import { getService } from '@/data/api';
 import { useTheme } from '@/hooks/use-theme';
+import { useService, useServicesStore } from '@/store/services-store';
 import { formatDate } from '@/utils/format';
 
 export default function ServiceDetailsScreen() {
@@ -26,13 +21,10 @@ export default function ServiceDetailsScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
 
-  const [service, setService] = useState(() => (id ? getService(id) : undefined));
-
-  useFocusEffect(
-    useCallback(() => {
-      setService(id ? getService(id) : undefined);
-    }, [id])
-  );
+  // Task 5: Read item and loading status from the global Zustand store
+  const service = useService(id ?? '');
+  const status = useServicesStore((state) => state.status);
+  const load = useServicesStore((state) => state.load);
 
   function handleBack() {
     if (router.canGoBack()) {
@@ -40,6 +32,56 @@ export default function ServiceDetailsScreen() {
     } else {
       router.replace('/');
     }
+  }
+
+  if (status === 'idle' || status === 'loading') {
+    return (
+      <>
+        <Stack.Screen options={{ title: '' }} />
+        <View
+          style={[
+            styles.emptyContainer,
+            { backgroundColor: theme.background },
+          ]}
+        >
+          <ActivityIndicator size="large" color={theme.primary} />
+        </View>
+      </>
+    );
+  }
+
+  if (status === 'error') {
+    return (
+      <>
+        <Stack.Screen options={{ title: 'Error' }} />
+        <View
+          style={[
+            styles.emptyContainer,
+            {
+              backgroundColor: theme.background,
+              paddingBottom: Spacing.lg + insets.bottom,
+            },
+          ]}
+        >
+          <EmptyState
+            title="Could not load service"
+            message="Please check your connection and try again."
+          />
+          <Pressable
+            onPress={() => load()}
+            style={({ pressed }) => [
+              styles.backButton,
+              { backgroundColor: theme.primary },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.backButtonText, { color: theme.onPrimary }]}>
+              Try again
+            </Text>
+          </Pressable>
+        </View>
+      </>
+    );
   }
 
   if (!service) {
@@ -217,7 +259,7 @@ export default function ServiceDetailsScreen() {
               </Text>
             </View>
 
-            {/* Task 7: Back to the list button safe for direct URL navigation */}
+            {/* Back to the list button safe for direct URL navigation */}
             <Pressable
               onPress={handleBack}
               style={({ pressed }) => [
